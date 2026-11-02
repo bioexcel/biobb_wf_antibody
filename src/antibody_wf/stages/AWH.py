@@ -409,8 +409,7 @@ def awh_workflow(global_log, global_prop, global_paths, complex_ids=None):
 
     global_log.info('step3_30_haddock3_run: Dock the CDR-loop ensemble against the antigen')
     paths = global_paths['step3_30_haddock3_run']
-    MD.stage_docking_input(paths, global_prop['step3_30_haddock3_run'], ensemble_pdb,
-                           log=global_log.info)
+    MD.stage_docking_input(paths, global_prop['step3_30_haddock3_run'], ensemble_pdb)
 
     return {
         'complex_pdb_path': fixed_pdb,

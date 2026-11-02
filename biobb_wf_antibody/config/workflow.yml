@@ -455,9 +455,7 @@ step2_26_haddock3_run:
     output_haddock_wf_data: haddock_output
   properties:
     disable_sandbox: True  # Do not copy the input data into the sandbox
-    # Override the sampling of haddock_config.cfg to make the run faster. The rigid-body
-    # sampling is per antibody model: stages/MD.py multiplies it by the number of models
-    # in the ensemble, so each one gets as many trials as the baseline structure
+    # Override the sampling of haddock_config.cfg to make the run faster
     cfg:
       rigidbody.1:
         sampling: 200
@@ -809,9 +807,7 @@ step3_30_haddock3_run:
     output_haddock_wf_data: haddock_output
   properties:
     disable_sandbox: True  # Do not copy the input data into the sandbox
-    # Override the sampling of haddock_config.cfg to make the run faster. The rigid-body
-    # sampling is per antibody model: stages/MD.py multiplies it by the number of models
-    # in the ensemble, so each one gets as many trials as the baseline structure
+    # Override the sampling of haddock_config.cfg to make the run faster
     cfg:
       rigidbody.1:
         sampling: 200

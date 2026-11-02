@@ -100,20 +100,15 @@ def build_docking_ensemble(cluster_pdb_path, experimental_pdb_path, zip_path, ou
                          properties=properties)
 
 
-def stage_docking_input(paths, prop, antibody_pdb_path, log=print):
+def stage_docking_input(paths, prop, antibody_pdb_path):
     """Copy the docking input files under the names haddock_config.cfg expects.
 
     The antigen, the reference complex and both restraint tables are the ones of
     the baseline docking, only the antibody differs: here it is the CDR-loop
     ensemble instead of the single experimental structure. The configuration file and
     the properties of the step have to hold the same protocol as the baseline run,
-    which is what makes the three docking runs comparable, and the rigid-body sampling
-    is scaled so every model of the ensemble gets as many trials as the baseline one.
+    which is what makes the three docking runs comparable.
     """
-    prop, n_models = utils.per_model_sampling(prop, antibody_pdb_path,
-                                               paths['haddock_config_path'])
-    log(f'  {n_models} antibody models -> rigidbody sampling '
-        f"{prop['cfg']['rigidbody.1']['sampling']}")
     fu.create_dir(paths['input_haddock_wf_data'])
     for name, src in [('antibody.pdb', antibody_pdb_path),
                       ('antigen.pdb', paths['input_antigen_pdb_path']),
@@ -279,8 +274,7 @@ def md_workflow(global_log, global_prop, global_paths, complex_ids=None):
 
     global_log.info('step2_26_haddock3_run: Dock the CDR-loop ensemble against the antigen')
     paths = global_paths['step2_26_haddock3_run']
-    stage_docking_input(paths, global_prop['step2_26_haddock3_run'], ensemble_pdb,
-                        log=global_log.info)
+    stage_docking_input(paths, global_prop['step2_26_haddock3_run'], ensemble_pdb)
 
     return {
         'anarcii_pdb_path': anarcii_pdb,
