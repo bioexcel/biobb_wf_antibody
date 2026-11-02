@@ -846,13 +846,19 @@ PROTOCOL_LABEL = {'baseline': 'baseline docking', 'md': 'free-MD CDR ensemble', 
 CAPRI_TABLE = Path('haddock_output') / 'run' / '08_caprieval' / 'capri_ss.tsv'
 # caprieval after seletopclusts; stage 3 simulates its cluster_1_model_1 (utils.haddock_best_model)
 CLUSTER_TABLE = Path('haddock_output') / 'run' / '11_caprieval' / 'capri_ss.tsv'
+# caprieval of every rigid-body model and of the 200 seletop keeps, copied back for some cases only
+RIGID_TABLE = Path('haddock_output') / 'run' / '02_caprieval' / 'capri_ss.tsv'
+SELETOP_TABLE = Path('haddock_output') / 'run' / '04_caprieval' / 'capri_ss.tsv'
+# Rigid-body trials per docked structure: haddock_config.cfg's, scaled per model in the ensemble runs
+RIGID_SAMPLING = 1000
 # DockQ quality classes (Basu & Wallner 2016): acceptable, medium
 ACCEPTABLE, MEDIUM = 0.23, 0.49
 TOP = 10
-# The cluster runs of these cases in HPC_RESULTS were scored against a reference whose antigen
-# protomers came in file order (prepare_antigen before the fix of finding 2), which caps their
-# DockQ. They are to be run again: empty this once their new tables are copied in
-FILE_ORDER_REFERENCE = ('4FQI', '4GXU')
+# Cluster runs scored against a reference whose antigen protomers came in file order (prepare_antigen
+# before the fix of finding 2), which caps their DockQ; they are left out of the docking statistics.
+# None since PROTOMER_ORDER_FIXED, the two cases it affected, were run again after the fix
+FILE_ORDER_REFERENCE = ()
+PROTOMER_ORDER_FIXED = ('4FQI', '4GXU')
 # DockQ is the mean of fnat and of the i-RMSD and L-RMSD scaled by these (Basu & Wallner 2016)
 DOCKQ_SCALE = {'irmsd': 1.5, 'lrmsd': 8.5}
 # A model with the right interface: the i-RMSD of a medium-quality CAPRI model, and the fewest such
@@ -874,6 +880,9 @@ BACKBONE = {'N', 'CA', 'C', 'O', 'OXT', 'OT1', 'OT2'}
 PARATOPE_CUTOFF = 4.5
 # Its side chains, each residue on its own backbone (side_chain_rmsds); lower is closer to bound in both
 SIDE_CHAIN_RMSDS = ('paratope_sc', 'paratope_chi1_off')
+# How far a docked structure is from the unbound one the simulations start from: the CDR Ca in the
+# framework frame and the paratope side chains, measured as against the bound antibody
+DRIFT_RMSDS = ('cdr_from_start', 'sc_from_start')
 CHI1_TOLERANCE = 40
 CHI1_GAMMA = {'SER': 'OG', 'THR': 'OG1', 'CYS': 'SG', 'VAL': 'CG1', 'ILE': 'CG1'}  # CG in the others
 # Atom names a 180-degree flip of the side chain exchanges
@@ -1097,7 +1106,8 @@ def ensemble_rmsds(files, ab):
     cluster structures of ENSEMBLE_PDB, which come from the MD of that same antibody and so hold its
     residues in its order. That is checked residue by residue, and so is that no chain is broken
     across the periodic box, before they are measured as the unbound one is: STRUCTURE_RMSDS on the
-    Ca, SIDE_CHAIN_RMSDS over the paratope. One row per structure.
+    Ca, SIDE_CHAIN_RMSDS over the paratope, and DRIFT_RMSDS against the unbound structure itself. One
+    row per structure.
     """
     rows = []
     for idx, f in files.items():
@@ -1108,6 +1118,9 @@ def ensemble_rmsds(files, ab):
         para = paratope(bound, read_residues(ref_lines, 'B'), ab[idx]['pairs'], unbound)
         names = [name for name, _ in unbound.values()]
         slot = chain_slots(f['antibody_merged'])
+        fw, cdr = ab[idx]['extents']['framework'], ab[idx]['extents']['cdr_all']
+        start_fw, start_cdr = (np.array([unbound[u][1]['CA'] for u in ext]) for ext in (fw, cdr))
+        own = {u: u for u in para.values()}   # the unbound paratope as its own reference
         structures = [('unbound', 0, unbound)]
         for source, rel in ENSEMBLE_PDB.items():
             path = HPC_RESULTS / f'case_{idx}' / rel
@@ -1123,8 +1136,12 @@ def ensemble_rmsds(files, ab):
             gap = max(np.linalg.norm(ca[u] - ca[v]) for u, v in zip(resids, resids[1:]) if slot[u] == slot[v])
             if source != 'unbound' and gap > 4.5:
                 raise ValueError(f'case {idx} {source} {member}: a chain is broken ({gap:.1f} A between Ca)')
+            frame = fit(start_fw, np.array([ca[u] for u in fw]))
+            drift = {'cdr_from_start': rmsd(deviations(start_cdr, np.array([ca[u] for u in cdr]), frame)),
+                     'sc_from_start': side_chain_rmsds(unbound, residues, own)['paratope_sc']}
             rows.append({'case_idx': idx, 'source': source, 'member': member, 'n_paratope': len(para),
-                         **structure_rmsds(f['reference'], ab[idx], ca), **side_chain_rmsds(bound, residues, para)})
+                         **structure_rmsds(f['reference'], ab[idx], ca), **side_chain_rmsds(bound, residues, para),
+                         **drift})
     ens = pd.DataFrame(rows)
     ens.to_csv(RES / 'ab_rmsds_ensembles.csv', index=False)
     return ens
@@ -1141,13 +1158,31 @@ def ensemble_table(ens, summary):
     assert gap < 1e-6, f'the unbound antibody measures {gap:.2g} A away from the summary'
     out = summary[['ref_code']].copy()
     out['n_paratope'] = unbound.n_paratope
-    for name in (*STRUCTURE_RMSDS, *SIDE_CHAIN_RMSDS):
+    for name in (*STRUCTURE_RMSDS, *SIDE_CHAIN_RMSDS, *DRIFT_RMSDS):
         stat = ens.groupby(['case_idx', 'source'])[name].agg(['median', 'min']).unstack()
         out[f'{name}_unbound'] = stat[('median', 'unbound')]
         for source in ENSEMBLE_PDB:
             out[f'{name}_{source}'] = stat[('median', source)]
             out[f'{name}_{source}_min'] = stat[('min', source)]
     return out.dropna(subset=['cdr_fw_awh'])
+
+
+def score_separation(models):
+    """Per case and protocol, how well the HADDOCK score tells the acceptable models from the others.
+
+    'rho_score_dockq' is the Spearman correlation of score and DockQ over the run's refined models
+    (negative: the better models score lower, as they should); 'score_gap' is the median score of the
+    incorrect models minus that of the acceptable ones (positive: the acceptable ones score better;
+    NaN with fewer than MIN_RIGHT models on either side, where one stray model sets the median).
+    """
+    rows = []
+    for (idx, protocol), m in models.groupby(['case_idx', 'protocol']):
+        ok = m.dockq >= ACCEPTABLE
+        both = min(ok.sum(), (~ok).sum()) >= MIN_RIGHT
+        rows.append({'case_idx': idx, 'ref_code': m.ref_code.iloc[0], 'protocol': protocol,
+                     'rho_score_dockq': stats.spearmanr(m.score, m.dockq).statistic,
+                     'score_gap': m.score[~ok].median() - m.score[ok].median() if both else np.nan})
+    return pd.DataFrame(rows)
 
 
 def lrmsd_vs_elbow(models, ens):
@@ -1563,3 +1598,189 @@ def report_ensembles(gain, et, capped=()):
         f'{r.ref_code} {r.awh_start_dockq:.2f} (acceptable {100 * r.acceptable_baseline:.0f}% -> {100 * r.acceptable_awh:.0f}%)'
         for _, r in wrong.iterrows()))
     return pd.DataFrame(rows).set_index('measure')
+
+
+def plot_free_md(et, sep, gain, capped=()):
+    """Figure 11: why the free-MD ensemble docks worse.
+
+    Left, how far each ensemble's median member has drifted from the unbound structure both simulations
+    start from, free MD against AWH (above the diagonal: the free MD drifted further). Right, how well the
+    HADDOCK score ranks each run's refined models by DockQ (score_separation; below zero the better models
+    score better), cases ordered by what the free MD loses.
+    """
+    g = gain.dropna(subset=['d_acceptable_md']).drop(capped, errors='ignore').sort_values('d_acceptable_md')
+    e = et.loc[g.index]
+    fig, (left, right) = plt.subplots(1, 2, figsize=(15, 6), width_ratios=(1, 1.6))
+    for name, label, color in (('sc_from_start', 'paratope side chains', SERIES[3]),
+                               ('cdr_from_start', 'CDR Cα, framework frame', SERIES[4])):
+        left.scatter(e[f'{name}_awh'], e[f'{name}_md'], s=60, color=color, edgecolor='white', linewidth=1.2,
+                     zorder=3, label=label)
+    label_points(left, e.sc_from_start_awh, e.sc_from_start_md, e.ref_code, tol=0.07)
+    lim = 1.1 * max(e[[f'{n}_{s}' for n in DRIFT_RMSDS for s in ENSEMBLE_PDB]].max())
+    _diagonal(left, lim, 'y = x')
+    left.set(xlabel='AWH members, median RMSD to the unbound start (Å)',
+             ylabel='free-MD members, median RMSD to the unbound start (Å)',
+             title='How far the members drift from where they started')
+    left.legend(loc='upper left', fontsize=9)
+    rho = sep.pivot(index='case_idx', columns='protocol', values='rho_score_dockq').loc[g.index]
+    x = np.arange(len(g))
+    right.vlines(x, rho.min(axis=1), rho.max(axis=1), color=GRID, lw=1.5, zorder=1)
+    for protocol in DOCKING_RUNS:
+        right.scatter(x, rho[protocol], s=60, color=PROTOCOL_COLOR[protocol], edgecolor='white', linewidth=1.2,
+                      zorder=3, label=PROTOCOL_LABEL[protocol])
+    right.axhline(0, color=INK_MUTED, lw=1)
+    right.set_xticks(x, [f'{r}\n{int(round(100 * d)):+d}' for r, d in zip(g.ref_code, g.d_acceptable_md)], fontsize=8)
+    right.set(xlabel='case, and the free MD − baseline change in acceptable models (% points)',
+              ylabel='Spearman ρ, HADDOCK score vs DockQ\nof the run\'s refined models',
+              title='How well the HADDOCK score ranks the docked models')
+    right.legend(loc='lower right', fontsize=9)
+    _save(fig, 'fig11_free_md.png')
+
+
+def report_free_md(gain, et, sep, capped=()):
+    """Why the free-MD ensemble docks worse: what it docked, and how the score ranks what it docked.
+
+    Returns the score separation per case and protocol (score_separation), side by side.
+    """
+    g = gain.dropna(subset=['d_acceptable_md']).drop(capped, errors='ignore')
+    e = et.loc[g.index]
+    n, d = len(g), g.d_acceptable_md
+    print(f'free MD vs baseline, {n} cases: fewer acceptable models in {int((d < -0.005).sum())}, more in '
+          f'{int((d > 0.005).sum())}, as many in {int((d.abs() <= 0.005).sum())}; best model within 0.05 DockQ '
+          f"of the baseline's in {int(((g.best_dockq_md - g.best_dockq_baseline).abs() <= 0.05).sum())}")
+    for source in ENSEMBLE_PDB:
+        print(f'{PROTOCOL_LABEL[source]}: closest member nearer the bound CDRs than the unbound antibody in '
+              f'{int((e[f"cdr_fw_{source}_min"] < e.cdr_fw_unbound).sum())}/{n}')
+    for name, label in (('cdr_from_start', 'CDR Ca'), ('sc_from_start', 'paratope side chains')):
+        md, awh = e[f'{name}_md'], e[f'{name}_awh']
+        print(f'drift from the unbound start, {label}: free MD median {md.median():.2f} A, AWH {awh.median():.2f} A; '
+              f'free MD further in {int((md > awh).sum())}/{n} (Wilcoxon p = {stats.wilcoxon(md, awh).pvalue:.3f})')
+        r = stats.spearmanr(d, md)
+        print(f'    free-MD change in acceptable models vs its drift: rho = {r.statistic:+.2f} (p = {r.pvalue:.2f})')
+    w = sep[sep.case_idx.isin(g.index)].pivot(index='case_idx', columns='protocol', values=['rho_score_dockq', 'score_gap'])
+    print('score separation, median over cases: ' + ', '.join(
+        f'{PROTOCOL_LABEL[p]} rho {w[("rho_score_dockq", p)].median():+.2f}, gap {w[("score_gap", p)].median():.1f}'
+        for p in DOCKING_RUNS))
+    rho, gap = w['rho_score_dockq'], w['score_gap'][['md', 'baseline']].dropna()
+    print(f'free MD vs baseline, paired: rho weaker in {int((rho.md > rho.baseline).sum())}/{n} '
+          f'(Wilcoxon p = {stats.wilcoxon(rho.md, rho.baseline).pvalue:.2f}), gap smaller in '
+          f'{int((gap.md < gap.baseline).sum())}/{len(gap)} (p = {stats.wilcoxon(gap.md, gap.baseline).pvalue:.2f})')
+    r = stats.spearmanr(d, (rho.md - rho.baseline).loc[d.index])
+    print(f'    free-MD change in acceptable models vs how much its rho weakens: rho = {r.statistic:+.2f} '
+          f'(p = {r.pvalue:.3f})')
+    for p in DOCKING_RUNS:
+        print(f'    {PROTOCOL_LABEL[p]} runs whose score ranks the worse models first (rho > 0): '
+              + (', '.join(g.ref_code[rho.index[rho[p] > 0]]) or 'none'))
+    w.columns = [f'{m}_{p}' for m, p in w.columns]
+    return g[['ref_code']].join(w).join(d.rename('d_acceptable_md')).sort_values('d_acceptable_md')
+
+
+def ensemble_order(n_clusters):
+    """The structure each block of RIGID_SAMPLING rigid-body models of an ensemble run docked.
+
+    build_docking_ensemble joins the cluster representatives (split files <name>_1 ... <name>_n) and
+    the unbound structure ('zz_', last) sorted by name, and HADDOCK3 splits that ensemble into files
+    numbered 1 ... n + 1 that it sorts by name again: block k holds ensemble model
+    sorted(1 ... n + 1, key=str)[k - 1], cluster sorted(1 ... n, key=str)[m - 1] or, for model n + 1,
+    the unbound structure (returned as 0).
+    """
+    models = sorted(range(1, n_clusters + 2), key=str)
+    clusters = sorted(range(1, n_clusters + 1), key=str)
+    return [0 if m == n_clusters + 1 else clusters[m - 1] for m in models]
+
+
+def rigid_body_models(cases):
+    """Every rigid-body model of the runs whose RIGID_TABLE and SELETOP_TABLE were copied back.
+
+    One row per model: the structure it docked ('structure', 0 for the unbound one, the cluster number
+    of ENSEMBLE_PDB otherwise), whether seletop kept it, its score, energy terms and CAPRI metrics.
+    Rigid-body docking leaves every structure's bonded energies as they are, so each block must carry
+    one value of them, and the unbound block the baseline's: both are checked.
+    """
+    frames = []
+    for idx in cases.index:
+        signature = None
+        for protocol, run in DOCKING_RUNS.items():
+            path, kept_path = (HPC_RESULTS / f'case_{idx}' / run / t for t in (RIGID_TABLE, SELETOP_TABLE))
+            if not (path.is_file() and kept_path.is_file()):
+                continue
+            rb = pd.read_csv(path, sep='\t')
+            number = rb.model.str.extract(r'rigidbody_(\d+)\.pdb')[0].astype(int)
+            kept = pd.read_csv(kept_path, sep='\t').model.str.extract(r'rigidbody_(\d+)\.pdb')[0].astype(int)
+            block = (number - 1) // RIGID_SAMPLING
+            order = ensemble_order(block.max()) if protocol != 'baseline' else [0]
+            rb = rb.assign(case_idx=idx, ref_code=cases.ref_code[idx], protocol=protocol, number=number,
+                           structure=[order[b] for b in block], kept=number.isin(kept))
+            bonded = rb.groupby('structure')[['dihe', 'improper']].agg(lambda v: v.round(0).nunique())
+            if (bonded > 1).any().any():
+                raise ValueError(f'case {idx} {protocol}: a rigid-body block mixes structures')
+            unbound = tuple(rb.loc[rb.structure == 0, ['dihe', 'improper']].iloc[0].round(0))
+            signature = signature or unbound
+            if unbound != signature:
+                raise ValueError(f'case {idx} {protocol}: the unbound block is not the baseline structure')
+            frames.append(rb)
+    return pd.concat(frames, ignore_index=True)
+
+
+def selection_table(rigid):
+    """Per case and protocol: the acceptable models before and after seletop, and where the kept ones come from.
+
+    'top_structure' is the structure most of the kept models docked ('top_share' of them,
+    'top_acceptable' of those acceptable); 'cut' is the worst score seletop kept; the unbound columns
+    are the unbound structure's own models.
+    """
+    rows = []
+    for (idx, protocol), rb in rigid.groupby(['case_idx', 'protocol'], sort=False):
+        ok, unbound = rb.dockq >= ACCEPTABLE, rb.structure == 0
+        kept = rb[rb.kept]
+        top = kept.structure.value_counts().index[0]
+        rows.append({'case_idx': idx, 'ref_code': rb.ref_code.iloc[0], 'protocol': protocol, 'n_rigid': len(rb),
+                     'acceptable_rigid': ok.mean(), 'acceptable_kept': ok[rb.kept].mean(),
+                     'unbound_acceptable_rigid': ok[unbound].mean(), 'unbound_kept': int((rb.kept & unbound).sum()),
+                     'structures_kept': kept.structure.nunique(), 'top_structure': int(top),
+                     'top_share': (kept.structure == top).mean(),
+                     'top_acceptable': (kept[kept.structure == top].dockq >= ACCEPTABLE).mean(),
+                     'cut': kept.score.max(), 'unbound_best_acceptable': rb.score[unbound & ok].min()})
+    return pd.DataFrame(rows)
+
+
+def report_selection(rigid, ens):
+    """What seletop keeps, which energy terms decide it, and a check of the block-to-structure assignment."""
+    members = rigid[(rigid.protocol != 'baseline') & (rigid.structure > 0)]
+    per = members.groupby(['case_idx', 'protocol', 'structure']).dockq.apply(lambda d: (d >= ACCEPTABLE).mean())
+    per = per.rename('acceptable_rigid').reset_index().merge(
+        ens.rename(columns={'source': 'protocol', 'member': 'structure'}), on=['case_idx', 'protocol', 'structure'])
+    r = stats.spearmanr(per.cdr_fw, per.acceptable_rigid)
+    print(f'check: over {len(per)} ensemble structures, the closer the CDRs to bound, the more acceptable rigid-body '
+          f'models (rho = {r.statistic:+.2f}, p = {r.pvalue:.0e}); a wrong assignment would scramble it')
+    terms = ['score', 'air', 'elec', 'desolv', 'vdw', 'bsa', 'fnat', 'irmsd']
+    groups = []
+    for (idx, protocol), rb in rigid.groupby(['case_idx', 'protocol'], sort=False):
+        ok = rb.dockq >= ACCEPTABLE
+        for name, sel in (('kept, incorrect', rb.kept & ~ok), ('kept, acceptable', rb.kept & ok)):
+            if sel.any():
+                groups.append({'ref_code': rb.ref_code.iloc[0], 'protocol': protocol, 'models': name, 'n': int(sel.sum()),
+                               **rb.loc[sel, terms].median()})
+        best = rb[(rb.structure == 0) & ok].nsmallest(20, 'score')
+        groups.append({'ref_code': rb.ref_code.iloc[0], 'protocol': protocol, 'models': 'unbound, best 20 acceptable',
+                       'n': len(best), **best[terms].median()})
+    return pd.DataFrame(groups).set_index(['ref_code', 'protocol', 'models'])
+
+
+def plot_selection(sel):
+    """Figure 12: the acceptable models before and after seletop, and how much of the 200 one structure takes."""
+    sel = sel.copy()
+    x = np.arange(len(sel))
+    fig, ax = plt.subplots(figsize=(13, 5.5))
+    # greys: the bars are stages of a run, the protocol hues stay for the protocols
+    for shift, key, label, color in ((-0.18, 'acceptable_rigid', 'acceptable, every rigid-body model', '#c9c7c1'),
+                                     (0.18, 'acceptable_kept', 'acceptable, the 200 seletop keeps', INK_MUTED)):
+        ax.bar(x + shift, 100 * sel[key], width=0.34, color=color, edgecolor='white', linewidth=1, label=label)
+    ensemble = sel.protocol != 'baseline'
+    ax.scatter(x[ensemble], 100 * sel.top_share[ensemble], marker='D', s=55, color=INK, edgecolor='white',
+               linewidth=1.2, zorder=3, label='share of the 200 from one structure')
+    ax.set_xticks(x, [f'{r.ref_code}\n{PROTOCOL_LABEL[r.protocol].split()[0]}' for r in sel.itertuples()], fontsize=8)
+    ax.set(ylabel='% of models', ylim=(0, 105),
+           title='Where the ensembles lose their right poses: the 200 rigid-body models seletop keeps')
+    ax.legend(loc='upper left', bbox_to_anchor=(1.0, 1.0), fontsize=9, frameon=False)
+    _save(fig, 'fig12_seletop.png')
