@@ -18,13 +18,18 @@ run at least up to that step before this one.
 """
 
 import argparse
+import glob
 import importlib
 import os
+import re
+import shutil
+import subprocess
 import time
 import zipfile
 
 import MDAnalysis as mda
 import numpy as np
+from MDAnalysis.coordinates.XTC import XTCReader
 from biobb_common.configuration import settings
 from biobb_common.tools import file_utils as fu
 
@@ -144,6 +149,83 @@ def zip_walker_trajectories(walkers_output_dir, n_walkers, zip_path, traj_name='
                 raise FileNotFoundError(f'Walker {i} did not write {walker_traj}')
             zipf.write(walker_traj, arcname=f'traj_{i}.xtc')
     return zip_path
+
+
+def awh_frame_weights(global_log, walkers_output_dir, n_walkers, tpr_path, output_dir,
+                      binary_path='gmx', traj_name='traj_comp.xtc'):
+    """Weight of every frame of the concatenated walker trajectories in the unbiased ensemble.
+
+    The bias only acts on the coordinate xi, so the conformations at a given xi are already
+    sampled as they would be without it, and only how often each xi comes up is off. A frame is
+    therefore weighted by the Boltzmann factor of the final PMF at its xi over how often the
+    frames sample that xi: w ∝ exp(-F(xi)) / h(xi). Using the histogram of the frames themselves
+    rather than the AWH target distribution makes it hold for whatever target the run used.
+
+    F comes from 'gmx awh' on the energy file of walker 0 (the walkers share one bias), on the
+    grid of the bias, and xi of every frame from the walker's pullx.xvg, matched by time, so
+    'pull-nstxout' has to divide 'nstxout-compressed' and 'awh-nstout' has to fit in the run.
+    Frames are assigned to the nearest grid point. Frames of the initial stage, while the bias is
+    still changing quickly, get weight 0; a run that never leaves it keeps them, with a warning.
+    The frames are in the order of zip_walker_trajectories, walker after walker.
+
+    Writes the PMF files of 'gmx awh' and 'frame_weights.dat' into `output_dir` and returns
+    the weights, normalised to 1.
+    """
+    fu.create_dir(output_dir)
+    walker_dir = lambda i: os.path.join(walkers_output_dir, f'walker_{i}')
+    binary = shutil.which(binary_path) or binary_path
+    awh_dir = os.path.join(output_dir, 'awh')
+    fu.create_dir(awh_dir)
+    result = subprocess.run([binary, 'awh', '-f', os.path.join(walker_dir(0), 'ener.edr'),
+                             '-s', tpr_path, '-more', '-kt', '-o', 'awh.xvg'],
+                            cwd=awh_dir, text=True, capture_output=True)
+    pmf_files = glob.glob(os.path.join(awh_dir, 'awh_t*.xvg'))
+    if result.returncode != 0 or not pmf_files:
+        raise RuntimeError("gmx awh found no AWH data in the energy file: 'awh-nstout' has to be "
+                           f"a multiple of 'nstenergy' and fit in the run\n{result.stderr}")
+    # One file per AWH output frame: the last one holds the converged PMF
+    pmf_path = max(pmf_files, key=lambda p: float(re.search(r'awh_t([\d.]+)\.xvg', p).group(1)))
+    grid, pmf = np.loadtxt(pmf_path, comments=('#', '@'), usecols=(0, 1), unpack=True)
+    global_log.info(f'  PMF from {os.path.basename(pmf_path)}: {len(grid)} points over '
+                    f'{grid[0]:.3f}-{grid[-1]:.3f} nm, {pmf.max() - pmf.min():.2f} kT span')
+
+    with open(os.path.join(walker_dir(0), 'md.log')) as f:
+        exit_stage = re.search(r'out of the initial stage at t = (\S+?)\.?$', f.read(), re.M)
+    if exit_stage:
+        exit_time = float(exit_stage.group(1))
+        global_log.info(f'  Out of the initial stage at t = {exit_time} ps, '
+                        'earlier frames get weight 0')
+    else:
+        exit_time = -np.inf
+        global_log.info('  WARNING: the run never left the initial stage of AWH, so the bias '
+                        'was still changing quickly; weighting every frame anyway')
+
+    xi, kept = [], []
+    for i in range(n_walkers):
+        pullx = np.loadtxt(os.path.join(walker_dir(i), 'pullx.xvg'), comments=('#', '@'),
+                           usecols=(0, 1))
+        coord_at = {round(t, 3): x for t, x in pullx}
+        with XTCReader(os.path.join(walker_dir(i), traj_name)) as traj:
+            times = [round(ts.time, 3) for ts in traj]
+        missing = [t for t in times if t not in coord_at]
+        if missing:
+            raise ValueError(f'Walker {i} has frames at {missing[:5]} ps with no pullx.xvg row: '
+                             "'pull-nstxout' has to divide 'nstxout-compressed'")
+        xi += [coord_at[t] for t in times]
+        kept += [t >= exit_time for t in times]
+    xi, kept = np.array(xi), np.array(kept)
+
+    bins = np.abs(xi[:, None] - grid[None, :]).argmin(axis=1)
+    histogram = np.bincount(bins[kept], minlength=len(grid))
+    weights = np.where(kept, np.exp(-(pmf[bins] - pmf.min())) / np.maximum(histogram[bins], 1), 0)
+    weights /= weights.sum()
+    np.savetxt(os.path.join(output_dir, 'frame_weights.dat'),
+               np.column_stack([np.arange(len(xi)), xi, weights]), fmt=['%d', '%.5f', '%.6e'],
+               header='frame  xi(nm)  weight')
+    n_kept = int(kept.sum())
+    global_log.info(f'  {n_kept}/{len(xi)} frames weighted over xi {xi.min():.3f}-{xi.max():.3f} '
+                    f'nm, {weights.sum() ** 2 / (weights ** 2).sum():.1f} effective frames')
+    return weights
 
 
 def awh_workflow(global_log, global_prop, global_paths, complex_ids=None):
@@ -387,11 +469,21 @@ def awh_workflow(global_log, global_prop, global_paths, complex_ids=None):
     gmx_image(**paths, properties=global_prop['step3_26_gmx_image_framework'])
 
     global_log.info('step3_27_gmx_cluster: Cluster the CDR-loop conformations')
-    # Same cutoff search and selection of the most populated clusters as the free MD run
+    # Same cutoff search and selection of the most populated clusters as the free MD run.
+    # With 'reweight', each frame counts as its weight in the unbiased ensemble, so the
+    # clusters kept are the most populated ones without the bias rather than the most
+    # visited ones under it: the bias flattens the sampling along the antibody-antigen
+    # distance, which can overweight the loop conformations of the loosened complex
     paths = global_paths['step3_27_gmx_cluster']
     prop = dict(global_prop['step3_27_gmx_cluster'])
     min_clusters = prop.pop('min_clusters')
-    cdr.cluster_loops(**paths, properties=prop, min_clusters=min_clusters, log=global_log.info)
+    weights = None
+    if prop.pop('reweight', False):
+        weights = awh_frame_weights(global_log, walkers_output, n_walkers, awh_tpr,
+                                    os.path.dirname(paths['output_pdb_path']),
+                                    prop['binary_path'])
+    cdr.cluster_loops(**paths, properties=prop, min_clusters=min_clusters, weights=weights,
+                      log=global_log.info)
     cluster_pdb = paths['output_pdb_path']
 
     global_log.info('step3_28_clean_clusters: Prepare the representatives for HADDOCK3')

@@ -1,7 +1,9 @@
 import re
 import shutil
+import subprocess
 from itertools import permutations
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import MDAnalysis as mda
 import numpy as np
@@ -126,6 +128,33 @@ def _gromos_count(rmsd, cutoff):
     return n_clusters
 
 
+def _weighted_gromos(rmsd, cutoff, weights):
+    """Members of every cluster of the gromos method with weighted frames, in the order found.
+
+    The loop of _gromos_count with every frame counting as its weight instead of as one: the next
+    centre is the frame with the most still-unclustered weight within `cutoff`. With all weights
+    equal it finds the same clusters. Every weight has to be positive, so that a frame that is
+    still free always counts itself and the loop ends.
+    """
+    neighbours = rmsd < cutoff
+    # In blocks, as the bool matrix is cast to float for the product
+    counts = np.concatenate([neighbours[start:start + 2000] @ weights
+                             for start in range(0, len(rmsd), 2000)])
+    free = np.ones(len(rmsd), dtype=bool)
+    clusters = []
+    while free.any():
+        centre = np.argmax(counts)
+        members = np.flatnonzero(neighbours[centre] & free)
+        if not len(members):
+            # A rounding residue on a frame with nothing free around it
+            counts[centre] = 0
+            continue
+        free[members] = False
+        counts -= neighbours[:, members] @ weights[members]
+        clusters.append(members)
+    return clusters
+
+
 def _pdb_models(pdb_path):
     """Split a gmx cluster PDB into one block of lines per representative.
 
@@ -147,7 +176,7 @@ def _pdb_models(pdb_path):
 
 
 def cluster_loops(input_structure_path, input_traj_path, input_index_path, output_pdb_path,
-                  properties, min_clusters=20, tolerance=0.001, log=print):
+                  properties, min_clusters=20, tolerance=0.001, weights=None, log=print):
     """Cluster the loop conformations with the largest cutoff that yields `min_clusters` clusters.
 
     The 'cutoff' of `properties` is where the search starts: if it gives enough clusters it is
@@ -162,7 +191,12 @@ def cluster_loops(input_structure_path, input_traj_path, input_index_path, outpu
     decreasing size), plus the log of the gmx run used as <output>.log. A trajectory that cannot
     reach `min_clusters` (too few distinct frames) keeps every cluster of the smallest cutoff.
 
-    Returns the cutoff used and the sizes of the clusters kept.
+    With `weights`, one per frame of the trajectory, the frames of a biased run count as the
+    unbiased ensemble they stand for: the clustering is the weighted port of gromos, as gmx
+    cluster takes no weights, the clusters are ranked by the weight they hold instead of their
+    number of frames, and frames of weight 0 are left out. See _write_weighted_clusters.
+
+    Returns the cutoff used and the sizes of the clusters kept (their weights, with `weights`).
     """
     if properties.get('method') != 'gromos' or not properties.get('nofit') or properties.get('dista'):
         raise ValueError("The cutoff search reproduces gmx cluster with method 'gromos', 'nofit' "
@@ -171,9 +205,18 @@ def cluster_loops(input_structure_path, input_traj_path, input_index_path, outpu
     rmsd = _rmsd_matrix(input_structure_path, input_traj_path, input_index_path,
                         properties['fit_selection'])
     log(f'  RMSD matrix of {len(rmsd)} frames, {rmsd.max():.4f} nm at most')
+    if weights is not None:
+        weights = np.asarray(weights, dtype=np.float64)
+        if weights.shape != (len(rmsd),) or (weights < 0).any() or not weights.sum():
+            raise ValueError(f'{len(weights)} weights for {len(rmsd)} frames, or some negative')
+        frames = np.flatnonzero(weights)
+        rmsd, weights = rmsd[np.ix_(frames, frames)], weights[frames] / weights[frames].sum()
+        log(f'  {len(frames)} frames of non-zero weight, {_effective_frames(weights):.1f} '
+            'effective')
 
     def count(cutoff):
-        n_clusters = _gromos_count(rmsd, cutoff)
+        n_clusters = (_gromos_count(rmsd, cutoff) if weights is None
+                      else len(_weighted_gromos(rmsd, cutoff, weights)))
         log(f'  cutoff {cutoff:.4f} nm -> {n_clusters} clusters')
         return n_clusters
 
@@ -194,6 +237,11 @@ def cluster_loops(input_structure_path, input_traj_path, input_index_path, outpu
             lo = mid
         else:
             hi = mid
+
+    if weights is not None:
+        return lo, _write_weighted_clusters(
+            rmsd, weights, frames, lo, min_clusters, input_structure_path, input_traj_path,
+            input_index_path, properties, output_pdb_path, log)
 
     def run(cutoff):
         run_dir = output_pdb_path.parent / 'cutoff_search' / f'{cutoff:.4f}'
@@ -228,6 +276,68 @@ def cluster_loops(input_structure_path, input_traj_path, input_index_path, outpu
     log(f'  cutoff {best:.4f} nm: {len(sizes)} clusters, keeping the {len(kept)} most populated '
         f'({sum(kept)}/{sum(sizes)} frames, sizes {kept})')
     return best, kept
+
+
+def _effective_frames(weights):
+    """Kish effective sample size: how many equally weighted frames the weights are worth"""
+    return weights.sum() ** 2 / (weights ** 2).sum()
+
+
+def _write_weighted_clusters(rmsd, weights, frames, cutoff, min_clusters, structure_path,
+                             traj_path, index_path, properties, output_pdb_path, log):
+    """Weighted gromos clusters at `cutoff`: write the `min_clusters` heaviest representatives.
+
+    `rmsd` and `weights` cover the frames of the trajectory listed in `frames`. The representative
+    of a cluster is its weighted medoid, the member with the smallest weighted mean RMSD to the
+    others, which is how gmx cluster picks the middle structure it writes, with the weights added.
+    The structures are written by gmx trjconv from a trajectory of the representatives alone, so
+    the PDB file has the same layout as the one of gmx cluster, and <output>.log lists every
+    cluster with its weight, number of frames and representative frame (0-based in the input).
+
+    Returns the weights of the clusters kept.
+    """
+    clusters = sorted(_weighted_gromos(rmsd, cutoff, weights),
+                      key=lambda members: weights[members].sum(), reverse=True)
+    populations = [float(weights[members].sum()) for members in clusters]
+    medoids = [members[np.argmin(rmsd[np.ix_(members, members)] @ weights[members])]
+               for members in clusters]
+    if len(clusters) < min_clusters:
+        log(f'  WARNING: {len(clusters)} clusters at most, fewer than the {min_clusters} '
+            'requested; the trajectory has too few distinct frames. Keeping all of them')
+
+    representatives = [int(frames[i]) for i in medoids[:min_clusters]]
+    universe = mda.Universe(str(structure_path), str(traj_path))
+    binary = shutil.which(properties.get('binary_path', 'gmx')) or 'gmx'
+    with TemporaryDirectory() as tmp:
+        tmp_xtc, tmp_pdb = Path(tmp) / 'representatives.xtc', Path(tmp) / 'representatives.pdb'
+        with mda.Writer(str(tmp_xtc), universe.atoms.n_atoms) as writer:
+            for frame in representatives:
+                universe.trajectory[frame]
+                writer.write(universe.atoms)
+        result = subprocess.run([binary, 'trjconv', '-s', str(structure_path), '-f', str(tmp_xtc),
+                                 '-n', str(index_path), '-o', str(tmp_pdb)],
+                                input=f"{properties['output_selection']}\n", text=True,
+                                capture_output=True)
+        if result.returncode != 0:
+            raise RuntimeError(f'trjconv could not write the representatives:\n{result.stderr}')
+        blocks = _pdb_models(tmp_pdb)
+    if len(blocks) != len(representatives):
+        raise ValueError(f'trjconv wrote {len(blocks)} models for {len(representatives)} '
+                         'representatives')
+    output_pdb_path.parent.mkdir(parents=True, exist_ok=True)
+    output_pdb_path.write_text(''.join(line for block in blocks for line in block) + 'END\n')
+    lines = [f'# Weighted gromos clustering, cutoff {cutoff:.4f} nm, {len(clusters)} clusters',
+             '# cluster  weight  frames  representative_frame']
+    lines += [f'{i + 1:8d}  {population:.4f}  {len(members):6d}  {frames[medoid]:d}'
+              for i, (population, members, medoid) in enumerate(zip(populations, clusters, medoids))]
+    output_pdb_path.with_suffix('.log').write_text('\n'.join(lines) + '\n')
+
+    kept = populations[:min_clusters]
+    log(f'  cutoff {cutoff:.4f} nm: {len(clusters)} weighted clusters, keeping the {len(kept)} '
+        f'heaviest ({sum(kept):.3f} of the weight, '
+        f'{sum(len(m) for m in clusters[:min_clusters])}/{len(frames)} frames, '
+        f'weights {[round(p, 3) for p in kept]})')
+    return kept
 
 
 # ---------------------------------------------------------------------------------------------

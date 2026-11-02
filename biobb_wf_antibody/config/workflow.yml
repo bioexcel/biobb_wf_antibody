@@ -693,6 +693,11 @@ step3_19_grompp_awh:
     mdp:
       nsteps: 5000
       nstxout-compressed: 1000
+      # The reweighting of step3_27 reads xi at every frame from pullx.xvg and the PMF from
+      # the energy file, so these follow 'nstxout-compressed' and have to fit in 'nsteps'
+      pull-nstxout: 1000
+      nstenergy: 1000
+      awh-nstout: 1000
 
 step3_20_mdrun_multidir:
   tool: mdrun_multidir
@@ -781,6 +786,9 @@ step3_27_gmx_cluster:
     # of the most populated
     cutoff: 0.13
     min_clusters: 20
+    # Weight every frame by its share of the unbiased ensemble (stages/AWH.py,
+    # awh_frame_weights) and rank the clusters by weight instead of by number of frames
+    reweight: True
     nofit: True
     binary_path: gmx_mpi
 

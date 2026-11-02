@@ -4,6 +4,8 @@
 ; AWH sampling interval in nm, and 3_AWH.py fills them in from the antibody-antigen
 ; centre of mass distance measured on the equilibrated system.
 ; 'nsteps' and 'nstxout-compressed' are overridden by the 'prod_mdp' section of workflow.yml.
+; 'pull-nstxout' has to divide 'nstxout-compressed', and 'awh-nstout' be a multiple of
+; 'nstenergy': the reweighting of the clustering reads xi and the PMF from them.
 integrator              = md
 dt                      = 0.002
 nsteps                  = 12500000 ; 25 ns
