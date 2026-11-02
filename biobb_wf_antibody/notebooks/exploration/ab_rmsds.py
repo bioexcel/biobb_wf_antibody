@@ -839,18 +839,23 @@ def h3_view(w):
 
 # The cluster runs copied back from the HPC (array/README.md), one folder per case
 HPC_RESULTS = ROOT / 'output' / 'hpc_results'
+# The same runs before the 1200/400 protocol (1000 rigid-body trials per docked structure, seletop
+# 200), kept when the dockings were re-run. The AWH trajectories were kept too, so stage 3 still
+# starts from the cluster_1_model_1 of these baseline runs, not of the current ones
+HPC_RESULTS_OLD = ROOT / 'output' / 'hpc_results_1000x200'
 DOCKING_RUNS = {'baseline': 'step1_12_haddock3_run', 'md': 'step2_26_haddock3_run',
                 'awh': 'step3_30_haddock3_run'}
 PROTOCOL_LABEL = {'baseline': 'baseline docking', 'md': 'free-MD CDR ensemble', 'awh': 'AWH CDR ensemble'}
-# caprieval after emref: every refined model of the run, 200 per run
+# caprieval after emref: every refined model of the run, the 400 seletop keeps
 CAPRI_TABLE = Path('haddock_output') / 'run' / '08_caprieval' / 'capri_ss.tsv'
 # caprieval after seletopclusts; stage 3 simulates its cluster_1_model_1 (utils.haddock_best_model)
 CLUSTER_TABLE = Path('haddock_output') / 'run' / '11_caprieval' / 'capri_ss.tsv'
-# caprieval of every rigid-body model and of the 200 seletop keeps, copied back for some cases only
+# caprieval of every rigid-body model and of the 400 seletop keeps
 RIGID_TABLE = Path('haddock_output') / 'run' / '02_caprieval' / 'capri_ss.tsv'
 SELETOP_TABLE = Path('haddock_output') / 'run' / '04_caprieval' / 'capri_ss.tsv'
-# Rigid-body trials per docked structure: haddock_config.cfg's, scaled per model in the ensemble runs
-RIGID_SAMPLING = 1000
+# Rigid-body models of a run (haddock_config.cfg), split as int(RIGID_SAMPLING / n) over the n
+# structures of an ensemble, and the models seletop keeps for refinement
+RIGID_SAMPLING, SELECT = 1200, 400
 # DockQ quality classes (Basu & Wallner 2016): acceptable, medium
 ACCEPTABLE, MEDIUM = 0.23, 0.49
 TOP = 10
@@ -890,40 +895,71 @@ SYMMETRIC = {'PHE': (('CD1', 'CD2'), ('CE1', 'CE2')), 'TYR': (('CD1', 'CD2'), ('
              'ASP': (('OD1', 'OD2'),), 'GLU': (('OE1', 'OE2'),), 'ARG': (('NH1', 'NH2'),)}
 
 
-def docking_table(cases):
-    """DockQ of the docked models per case and protocol, from the runs' own caprieval.
+def docked(idx):
+    """True when the three docking runs of the case have finished (their CLUSTER_TABLE exists)."""
+    return all((HPC_RESULTS / f'case_{idx}' / run / CLUSTER_TABLE).is_file() for run in DOCKING_RUNS.values())
 
-    'acceptable' is the fraction of the refined models with DockQ >= ACCEPTABLE, what the protocol
-    samples; 'top' counts the acceptable ones among the TOP best HADDOCK scores, what scoring picks.
-    'start_dockq' is the DockQ of the run's best cluster model, which stage 3 starts the AWH from
-    when the run is the baseline one.
+
+def docking_table(cases, results=None):
+    """DockQ of the docked models per case and protocol, from the runs' own caprieval (saved).
+
+    Only the cases whose three runs have finished (docked); `results` reads the runs of another
+    folder, HPC_RESULTS_OLD, for the same cases, and is not saved. 'top1_dockq' is the top-ranked model's. 'acceptable' is the fraction of the refined
+    models with DockQ >= ACCEPTABLE, what the protocol samples; 'top' counts the acceptable ones among
+    the TOP best HADDOCK scores, what scoring picks. 'start_dockq' is, for the baseline run, the DockQ
+    of the pose stage 3 starts the AWH from: the cluster_1_model_1 of the baseline in HPC_RESULTS_OLD,
+    and for the ensemble runs their own best cluster model.
     """
     rows = []
     for idx in cases.index:
+        if not docked(idx):
+            continue
         for protocol, run in DOCKING_RUNS.items():
-            table = HPC_RESULTS / f'case_{idx}' / run / CAPRI_TABLE
-            if not table.is_file():
-                continue
+            table = (results or HPC_RESULTS) / f'case_{idx}' / run / CAPRI_TABLE
             d = pd.read_csv(table, sep='\t').sort_values('score')
             best = d.loc[d.dockq.idxmax()]
-            clusters = pd.read_csv(HPC_RESULTS / f'case_{idx}' / run / CLUSTER_TABLE, sep='\t')
+            start_results = HPC_RESULTS_OLD if protocol == 'baseline' else (results or HPC_RESULTS)
+            clusters = pd.read_csv(start_results / f'case_{idx}' / run / CLUSTER_TABLE, sep='\t')
             start = clusters[clusters.model.str.endswith('cluster_1_model_1.pdb')].dockq
             rows.append({'case_idx': idx, 'ref_code': cases.ref_code[idx], 'protocol': protocol,
                          'n_models': len(d), 'best_dockq': best.dockq, 'acceptable': (d.dockq >= ACCEPTABLE).mean(),
-                         'top': int((d.dockq.head(TOP) >= ACCEPTABLE).sum()),
+                         'top': int((d.dockq.head(TOP) >= ACCEPTABLE).sum()), 'top1_dockq': d.dockq.iloc[0],
                          'start_dockq': start.iloc[0] if len(start) else np.nan,
                          'best_fnat': best.fnat, 'best_irmsd': best.irmsd, 'best_lrmsd': best.lrmsd,
                          'max_fnat': d.fnat.max(), 'min_irmsd': d.irmsd.min(), 'min_lrmsd': d.lrmsd.min()})
     dock = pd.DataFrame(rows)
-    dock.to_csv(RES / 'ab_rmsds_docking.csv', index=False)
+    if results is None:
+        dock.to_csv(RES / 'ab_rmsds_docking.csv', index=False)
     return dock
+
+
+def protocol_change(cases):
+    """Per docked case and protocol, the 1000/200 runs (HPC_RESULTS_OLD) next to the 1200/400 ones.
+
+    Prints, per protocol, how the acceptable fraction, the acceptable models among the TOP best scores
+    and the top-ranked model changed, and returns the table.
+    """
+    keys, cols = ['case_idx', 'ref_code', 'protocol'], ['acceptable', 'top', 'top1_dockq']
+    new, old = docking_table(cases), docking_table(cases, HPC_RESULTS_OLD)
+    out = old[keys + cols].merge(new[keys + cols], on=keys, suffixes=('_old', '_new'))
+    for protocol, d in out.groupby('protocol', sort=False):
+        line = []
+        for c in cols:
+            o, n = d[f'{c}_old'], d[f'{c}_new']
+            p = stats.wilcoxon(n, o).pvalue if (n != o).any() else 1.0
+            line.append(f'{c} {o.median():.2f} -> {n.median():.2f} (up {(n > o).sum()}, down {(n < o).sum()}, p = {p:.2f})')
+        ok = [(d[f'top1_dockq_{s}'] >= ACCEPTABLE).sum() for s in ('old', 'new')]
+        print(f'{PROTOCOL_LABEL[protocol]:22s}: ' + '; '.join(line)
+              + f'; top {TOP} acceptable summed {int(d.top_old.sum())} -> {int(d.top_new.sum())}; '
+              f'top-ranked model acceptable in {ok[0]} -> {ok[1]} of {len(d)} cases')
+    return out
 
 
 def docking_gain(dock, summary):
     """Per case: the CDR displacement next to each ensemble's change against the baseline docking."""
     wide = dock.pivot_table(index='case_idx', columns='protocol',
                             values=['best_dockq', 'acceptable', 'top', 'start_dockq'])
-    out = summary[['ref_code', 'difficulty', 'cdr_fw', 'H3_fw']].copy()
+    out = summary.loc[summary.index.isin(wide.index), ['ref_code', 'difficulty', 'cdr_fw', 'H3_fw']].copy()
     for metric in ('acceptable', 'best_dockq', 'top'):
         for protocol in DOCKING_RUNS:
             out[f'{metric}_{protocol}'] = wide[(metric, protocol)]
@@ -978,7 +1014,7 @@ def docking_models(cases):
     for idx in cases.index:
         for protocol, run in DOCKING_RUNS.items():
             table = HPC_RESULTS / f'case_{idx}' / run / CAPRI_TABLE
-            if table.is_file():
+            if docked(idx):
                 d = pd.read_csv(table, sep='\t', usecols=['model', 'score', 'fnat', 'irmsd', 'lrmsd', 'dockq'])
                 frames.append(d.assign(case_idx=idx, ref_code=cases.ref_code[idx], protocol=protocol))
     return pd.concat(frames, ignore_index=True)
@@ -1443,7 +1479,7 @@ def plot_docking_gain(gain, capped=()):
                         label=f"reference caps DockQ: {', '.join(gain.ref_code[hollow])}")
     fig.legend(*axes[0].get_legend_handles_labels(), loc='lower center', ncol=3, fontsize=9,
                bbox_to_anchor=(0.5, -0.06), frameon=False)
-    axes[0].set_title(f'Sampling: models with DockQ ≥ {ACCEPTABLE}, of 200')
+    axes[0].set_title(f'Sampling: models with DockQ ≥ {ACCEPTABLE}, of the {SELECT} refined')
     axes[1].set_title('Quality: the best model')
     fig.suptitle('Does a larger bound-vs-unbound CDR change make the CDR ensembles pay off?', y=1.0)
     _save(fig, 'fig8_docking_gain_vs_cdr.png')
@@ -1676,7 +1712,7 @@ def report_free_md(gain, et, sep, capped=()):
 
 
 def ensemble_order(n_clusters):
-    """The structure each block of RIGID_SAMPLING rigid-body models of an ensemble run docked.
+    """The structure each block of rigid-body models of an ensemble run docked.
 
     build_docking_ensemble joins the cluster representatives (split files <name>_1 ... <name>_n) and
     the unbound structure ('zz_', last) sorted by name, and HADDOCK3 splits that ensemble into files
@@ -1690,15 +1726,18 @@ def ensemble_order(n_clusters):
 
 
 def rigid_body_models(cases):
-    """Every rigid-body model of the runs whose RIGID_TABLE and SELETOP_TABLE were copied back.
+    """Every rigid-body model of the docked cases' runs.
 
     One row per model: the structure it docked ('structure', 0 for the unbound one, the cluster number
     of ENSEMBLE_PDB otherwise), whether seletop kept it, its score, energy terms and CAPRI metrics.
-    Rigid-body docking leaves every structure's bonded energies as they are, so each block must carry
-    one value of them, and the unbound block the baseline's: both are checked.
+    HADDOCK3 docks each of the n structures int(RIGID_SAMPLING / n) times in a row, so the blocks are
+    that long. Rigid-body docking leaves every structure's bonded energies as they are, so each block
+    must carry one value of them, and the unbound block the baseline's: both are checked.
     """
     frames = []
     for idx in cases.index:
+        if not docked(idx):
+            continue
         signature = None
         for protocol, run in DOCKING_RUNS.items():
             path, kept_path = (HPC_RESULTS / f'case_{idx}' / run / t for t in (RIGID_TABLE, SELETOP_TABLE))
@@ -1707,8 +1746,11 @@ def rigid_body_models(cases):
             rb = pd.read_csv(path, sep='\t')
             number = rb.model.str.extract(r'rigidbody_(\d+)\.pdb')[0].astype(int)
             kept = pd.read_csv(kept_path, sep='\t').model.str.extract(r'rigidbody_(\d+)\.pdb')[0].astype(int)
-            block = (number - 1) // RIGID_SAMPLING
-            order = ensemble_order(block.max()) if protocol != 'baseline' else [0]
+            n = 1 if protocol == 'baseline' else len(read_models(HPC_RESULTS / f'case_{idx}' / ENSEMBLE_PDB[protocol])) + 1
+            if len(rb) != RIGID_SAMPLING // n * n:
+                raise ValueError(f'case {idx} {protocol}: {len(rb)} rigid-body models for {n} structures')
+            block = (number - 1) // (RIGID_SAMPLING // n)
+            order = ensemble_order(n - 1) if protocol != 'baseline' else [0]
             rb = rb.assign(case_idx=idx, ref_code=cases.ref_code[idx], protocol=protocol, number=number,
                            structure=[order[b] for b in block], kept=number.isin(kept))
             bonded = rb.groupby('structure')[['dihe', 'improper']].agg(lambda v: v.round(0).nunique())
@@ -1768,19 +1810,26 @@ def report_selection(rigid, ens):
 
 
 def plot_selection(sel):
-    """Figure 12: the acceptable models before and after seletop, and how much of the 200 one structure takes."""
+    """Figure 12: the acceptable models before and after seletop, and how much of them one structure takes."""
     sel = sel.copy()
-    x = np.arange(len(sel))
-    fig, ax = plt.subplots(figsize=(13, 5.5))
+    # one group of bars per case, a gap between cases
+    group = sel.ref_code.ne(sel.ref_code.shift()).cumsum() - 1
+    x = np.arange(len(sel)) + 0.6 * group.to_numpy()
+    fig, ax = plt.subplots(figsize=(max(13, 0.36 * len(sel)), 5.5))
     # greys: the bars are stages of a run, the protocol hues stay for the protocols
     for shift, key, label, color in ((-0.18, 'acceptable_rigid', 'acceptable, every rigid-body model', '#c9c7c1'),
-                                     (0.18, 'acceptable_kept', 'acceptable, the 200 seletop keeps', INK_MUTED)):
+                                     (0.18, 'acceptable_kept', f'acceptable, the {SELECT} seletop keeps', INK_MUTED)):
         ax.bar(x + shift, 100 * sel[key], width=0.34, color=color, edgecolor='white', linewidth=1, label=label)
-    ensemble = sel.protocol != 'baseline'
+    ensemble = (sel.protocol != 'baseline').to_numpy()
     ax.scatter(x[ensemble], 100 * sel.top_share[ensemble], marker='D', s=55, color=INK, edgecolor='white',
-               linewidth=1.2, zorder=3, label='share of the 200 from one structure')
-    ax.set_xticks(x, [f'{r.ref_code}\n{PROTOCOL_LABEL[r.protocol].split()[0]}' for r in sel.itertuples()], fontsize=8)
+               linewidth=1.2, zorder=3, label=f'share of the {SELECT} from one structure')
+    short = {'baseline': 'B', 'md': 'M', 'awh': 'A'}
+    ax.set_xticks(x, [short[p] for p in sel.protocol], fontsize=8)
+    ax.set_xlabel('B baseline, M free-MD ensemble, A AWH ensemble', labelpad=36, fontsize=9, color=INK_MUTED)
+    for g, d in sel.groupby(group, sort=False):
+        ax.text(x[group.to_numpy() == g].mean(), -0.12, d.ref_code.iloc[0], transform=ax.get_xaxis_transform(),
+                ha='center', va='top', fontsize=9, color=INK)
     ax.set(ylabel='% of models', ylim=(0, 105),
-           title='Where the ensembles lose their right poses: the 200 rigid-body models seletop keeps')
+           title=f'The {SELECT} rigid-body models seletop keeps, of {RIGID_SAMPLING}')
     ax.legend(loc='upper left', bbox_to_anchor=(1.0, 1.0), fontsize=9, frameon=False)
     _save(fig, 'fig12_seletop.png')
