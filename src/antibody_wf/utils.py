@@ -330,6 +330,30 @@ def pdb_tools_pipeline(inp_file, out_file, steps):
     os.rename(tmp_file, out_file)
 
 
+def renumber_residues(pdb_text, start=1):
+    """Renumber the residues of every MODEL from `start`, as pdb_reres does.
+
+    pdb_reres starts a new residue only where the name, chain, number and insertion
+    code columns change. Structures written by GROMACS have lost the entry's insertion
+    codes, so two neighbours of the same type that shared a number (PHE 100, PHE 100A)
+    would be fused into one: here a residue also starts at every backbone N the current
+    one already has.
+    """
+    out, label, number, atoms = [], None, start - 1, set()
+    for line in pdb_text.splitlines():
+        if line.startswith('MODEL'):
+            label, number = None, start - 1
+        elif line.startswith(('ATOM', 'HETATM', 'TER', 'ANISOU')):
+            name = line[12:16] if line.startswith(('ATOM', 'HETATM')) else None
+            if line[17:27] != label or (name == ' N  ' and name in atoms):
+                label, number, atoms = line[17:27], number + 1, set()
+            atoms.add(name)
+            line = line.ljust(80)   # a bare TER record has no number columns yet
+            line = line[:22] + str(number).rjust(4) + line[26:]
+        out.append(line)
+    return '\n'.join(out) + '\n'
+
+
 def remove_model_lines(pdb_path):
     """Remove MODEL and ENDMDL lines."""
     with open(pdb_path, 'r') as f:

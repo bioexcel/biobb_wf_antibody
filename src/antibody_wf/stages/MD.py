@@ -41,7 +41,6 @@ from biobb_haddock.haddock.haddock3_run import haddock3_run
 from biobb_haddock.utils.anarcii import anarcii
 from biobb_pdb_tools.pdb_tools import biobb_pdb_chain
 from biobb_pdb_tools.pdb_tools import biobb_pdb_chainxseg
-from biobb_pdb_tools.pdb_tools import biobb_pdb_reres
 from biobb_pdb_tools.pdb_tools import biobb_pdb_selchain
 from biobb_pdb_tools.pdb_tools import biobb_pdb_tidy
 from biobb_pdb_tools.pdb_tools.biobb_pdb_mkensemble import biobb_pdb_mkensemble
@@ -56,20 +55,27 @@ def clean_cluster_representatives(input_pdb_path, output_pdb_path):
 
     The same cleaning the antibody of the baseline docking gets in 1_haddock.py,
     minus the per-chain part: the representatives written by gmx_cluster already
-    hold a single body.
+    hold a single body. They have also lost the entry's insertion codes, so they are
+    renumbered with utils.renumber_residues instead of pdb_reres, which would fuse
+    two neighbours of the same type that shared a number and shift every residue
+    after them out of register with the restraints.
     """
     input_pdb_path = os.path.abspath(input_pdb_path)
     step_path = os.path.dirname(output_pdb_path)
     fu.create_dir(step_path)
 
     with fu.change_dir(step_path):
+        # 1. Renumber the residues starting from 1
+        renumbered = os.path.abspath('renumbered.pdb')
+        with open(input_pdb_path) as inp, open(renumbered, 'w') as out:
+            out.write(utils.renumber_residues(inp.read()))
         steps = [
-            (biobb_pdb_reres.biobb_pdb_reres, {'number': 1}),       # 1. Renumber the residues starting from 1
             (biobb_pdb_chain.biobb_pdb_chain, {'chain': 'A'}),      # 2. Modify the chain identifier column
             (biobb_pdb_chainxseg.biobb_pdb_chainxseg, {}),          # 3. Swap the segment identifier for the chain identifier
             (biobb_pdb_tidy.biobb_pdb_tidy, {'strict': True})       # 4. Adhere to the format specifications
         ]
-        utils.pdb_tools_pipeline(input_pdb_path, output_pdb_path, steps)
+        utils.pdb_tools_pipeline(renumbered, output_pdb_path, steps)
+        os.remove(renumbered)
 
 
 def build_docking_ensemble(cluster_pdb_path, experimental_pdb_path, zip_path, output_pdb_path,
