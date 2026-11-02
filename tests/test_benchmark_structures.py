@@ -18,6 +18,7 @@ structures are written to output/benchmark_test, delete them to repeat the repai
     python -m pytest tests/test_benchmark_structures.py [-k "case11"]
     FIX_KNOWN=1 EXTRA_GAP=0 JOBS=8 python -m pytest tests/test_benchmark_structures.py
 """
+import math
 import os
 import sys
 import tarfile
@@ -29,6 +30,7 @@ import numpy as np
 import pytest
 from Bio.Align import PairwiseAligner
 from Bio.SeqUtils import seq1
+from scipy.spatial import cKDTree
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
@@ -50,6 +52,7 @@ SIDE = {'antibody': 'r', 'antigen': 'l'}
 
 UNBOUND_RMSD_MAX = 3.0   # A, repaired vs benchmark unbound (same entry, rebuilt loops)
 BOUND_MARGIN = 1.5       # A, allowed above the benchmark unbound-vs-bound RMSD
+OVERLAP_MAX = 1.5        # A, heavy atoms of two residues closer than any bond but C-N
 
 
 # ---------------------------------------------------------------- benchmark files
@@ -127,6 +130,18 @@ def paired_coordinates(ours, ref, mapping):
     return np.array(x), np.array(y), unmatched
 
 
+def overlapping_atoms(pdb_path):
+    """Heavy atoms of different residues closer than OVERLAP_MAX, peptide bonds aside."""
+    atoms = [(line[21], line[22:27].strip(), line[12:16].strip(),
+              (float(line[30:38]), float(line[38:46]), float(line[46:54])))
+             for line in Path(pdb_path).read_text().splitlines()
+             if line[:6] == 'ATOM  ' and line[16] in ' A' and line[76:78].strip() != 'H']
+    tree = cKDTree([a[3] for a in atoms])
+    return [f'{a[0]}{a[1]}:{a[2]}-{b[0]}{b[1]}:{b[2]} {math.dist(a[3], b[3]):.2f}'
+            for a, b in ((atoms[i], atoms[j]) for i, j in sorted(tree.query_pairs(OVERLAP_MAX)))
+            if a[:2] != b[:2] and {a[2], b[2]} != {'C', 'N'}]
+
+
 def rmsd(x, y):
     """C-alpha RMSD after the best superposition (Kabsch)."""
     x, y = x - x.mean(0), y - y.mean(0)
@@ -184,6 +199,16 @@ def test_chains_and_residues(case_structures):
     _, _, unmatched = paired_coordinates(ours, unbound, pair_chains(ours, unbound, by_id=True))
     assert unmatched == 0, f'{unmatched} residues of the benchmark unbound are missing'
     assert not backbone_breaks(path)
+
+
+@parametrize()
+def test_no_overlapping_residues(case_structures):
+    """Modeller rebuilt every gap of a chain with the other chains around (case 3:
+    a loop of chain B, rebuilt alone, ran through chain A and the AWH minimization
+    met an infinite force)."""
+    _, path, _, _ = case_structures
+    overlaps = overlapping_atoms(path)
+    assert not overlaps, f'{len(overlaps)} overlapping atom pairs: {overlaps[:5]}'
 
 
 @parametrize()
