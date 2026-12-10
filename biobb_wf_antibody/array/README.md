@@ -6,13 +6,10 @@ HPC_PATH=mn5t:/gpfs/projects/irb93/ruben/ab_wf
 cd ../../env
 pixi lock
 ./build_haddock3_wheel.sh           # see "haddock3" below; only when its version changes
-python -m pip wheel --no-deps --no-build-isolation -w wheels/ /home/rchaves/repo/biobb/biobb_all/biobb/biobb_common
-python -m pip wheel --no-deps --no-build-isolation -w wheels/ /home/rchaves/repo/biobb/biobb_all/biobb/biobb_model
 # Biopython from the PDBIO TER fix (https://github.com/biopython/biopython/pull/5391):
 # released PDBIO writes 81-column TER records, pdb_mkensemble then drops the next atom
 git -C /home/rchaves/repo/biopython switch pdbio-ter-record
 python -m pip wheel --no-deps --no-build-isolation -w wheels/ /home/rchaves/repo/biopython
-python -m pip wheel --no-deps --no-build-isolation -w wheels/ /home/rchaves/repo/biobb/biobb_structure_checking
 python -m pip wheel --no-deps --no-build-isolation -w wheels/ /home/rchaves/repo/biobb/biobb_wf_antibody/src
 # TEMPORARY, until the pdb_selaltloc fix is released in pdb-tools (> 2.7.0): the
 # conda pdb-tools drops residues that only exist as altlocs before a 99 -> 100

@@ -379,18 +379,19 @@ def run_anarcii(pdb_in, pdb_out, force: bool = False) -> dict:
     The results are cached as JSON beside `pdb_out`; ANARCII is a neural model and re-running
     it 32 times on every kernel restart is a minute of nothing.
     """
-    from biobb_haddock.utils.anarcii import Anarcii
+    from anarcii import Anarcii
 
     cache = Path(str(pdb_out).replace('.pdb', '') + '_anarcii.json')
     if not force and cache.is_file() and Path(pdb_out).is_file():
         return _anarcii_from_json(json.loads(cache.read_text()))
 
-    bb = Anarcii(input_pdb_path=str(pdb_in), output_pdb_path=str(pdb_out),
-                 properties={'seq_type': 'antibody', 'mode': 'accuracy', 'verbose': False,
-                             'restart': False})
-    bb.launch()
-    cache.write_text(json.dumps(_anarcii_to_json(bb.results)))
-    return bb.results
+    # ANARCII itself, as the biobb_haddock block runs it: the block of biobb_haddock >= 5.4
+    # writes the numbered file but no longer keeps the numbering (5.3 had it in bb.results)
+    Path(pdb_out).parent.mkdir(parents=True, exist_ok=True)
+    model = Anarcii(seq_type='antibody', mode='accuracy', verbose=False)
+    results = model.number(str(pdb_in), pdb_out_stem=str(Path(pdb_out).with_suffix('')))
+    cache.write_text(json.dumps(_anarcii_to_json(results)))
+    return results
 
 
 def imgt_map(pdb_path, results: dict) -> dict:

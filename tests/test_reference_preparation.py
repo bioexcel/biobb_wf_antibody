@@ -123,7 +123,7 @@ def test_reference_is_benchmark_bound_complex(reference):
 
 def test_paratope_in_cdrs(reference):
     """The antibody side of the reference interface is mostly CDR residues."""
-    from biobb_haddock.utils.anarcii import anarcii
+    from biobb_haddock.utils.biobb_anarcii import biobb_anarcii
     anarcii_pdb = str(Path(reference['antibody']).with_name('reference_antibody_imgt.pdb'))
     # ANARCII numbers the antibody with its own chains (the merged file of step1_4). pdb_merge
     # ends every input with END and ANARCII stops reading at the first one, so drop them
@@ -131,7 +131,7 @@ def test_paratope_in_cdrs(reference):
     chains_pdb = merged.with_name('reference_antibody_chains.pdb')
     chains_pdb.write_text(''.join(line for line in merged.read_text().splitlines(keepends=True)
                                   if not line.startswith('END')) + 'END\n')
-    anarcii(input_pdb_path=str(chains_pdb), output_pdb_path=anarcii_pdb, properties={'restart': False})
+    biobb_anarcii(input_pdb_path=str(chains_pdb), output_pdb_path=anarcii_pdb, properties={'restart': False})
     # Chain A of the reference is renumbered from 1, so its residue number is the index
     cdr_ri, _, _ = cdr.imgt_region_ri(reference['antibody'], anarcii_pdb, cdr.CDR_RANGES)
     paratope = reference['interface']['A']

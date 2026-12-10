@@ -14,14 +14,14 @@ environments:
     - url: https://conda.anaconda.org/salilab/
     packages:
       linux-64:
-      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_analysis-5.3.0-pyhdfd78af_1.conda
-      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_common-5.3.1-pyhdfd78af_0.conda
-      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_gromacs-5.3.1-pyhdfd78af_0.conda
-      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_haddock-5.3.1-pyh106432d_0.conda
-      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_io-5.3.1-pyhdfd78af_0.conda
-      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_model-5.3.0-pyhdfd78af_0.conda
-      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_pdb_tools-5.3.2-pyhdfd78af_0.conda
-      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_structure_checking-3.16.3-pyh84cbfca_0.conda
+      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_analysis-5.4.0-pyhdfd78af_0.conda
+      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_common-5.4.0-pyhdfd78af_0.conda
+      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_gromacs-5.4.0-pyhdfd78af_0.conda
+      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_haddock-5.4.0-pyhdfd78af_0.conda
+      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_io-5.4.0-pyhdfd78af_0.conda
+      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_model-5.4.0-pyhdfd78af_0.conda
+      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_pdb_tools-5.4.0-pyhdfd78af_0.conda
+      - conda: https://conda.anaconda.org/bioconda/noarch/biobb_structure_checking-3.16.5-pyh84cbfca_0.conda
       - conda: https://conda.anaconda.org/bioconda/noarch/haddock_biobb-2025.11-pyhdfd78af_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/ambertools-26.0-cuda_None_nompi_py312hd652fd9_100.conda
@@ -174,6 +174,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/pydantic-core-2.46.5-py312hc767a74_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/pytables-3.11.1-py312hf79d073_6.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/python-3.12.14-h5f976f7_3_cpython.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/python-xxhash-4.1.0-py312h4b96c75_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/pytng-0.3.4-py312heed6b8f_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/pytorch-2.10.0-cpu_mkl_py312_hb9cd79e_105.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/pyyaml-6.0.3-py312h8a5da7c_1.conda
@@ -204,6 +205,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xorg-libxext-1.3.7-h7cc23a3_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xorg-libxrender-0.9.12-hb03c661_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/xorg-libxt-1.3.1-h7cc23a3_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/xxhash-0.8.3-hec8ed23_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/yaml-0.2.5-hebe6cf0_3.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/zeromq-4.3.5-h901266b_12.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/zlib-1.3.2-h25fd6f3_3.conda
@@ -213,6 +215,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/anarcii-2.0.8-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/annotated-types-0.8.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/anyio-4.15.1-pyh5ded981_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/arcp-0.2.1-pyhd8ed1ab_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/argon2-cffi-25.1.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/arrow-1.4.0-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/asttokens-3.0.2-pyhd8ed1ab_0.conda
@@ -228,6 +231,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/cachetools-7.1.8-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/certifi-2026.7.22-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/charset-normalizer-3.5.1-pyhd8ed1ab_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/click-8.5.1-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/cloudpickle-3.1.2-pyhcf101f3_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/colorama-0.4.6-pyhd8ed1ab_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/comm-0.2.3-pyhe01879c_0.conda
@@ -345,6 +349,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/rfc3986-validator-0.1.1-pyh9f0ad1d_0.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/noarch/rfc3987-syntax-1.1.0-pyhe01879c_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/rich-15.0.0-pyhcf101f3_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/rocrate-0.17.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/seaborn-0.13.2-hd8ed1ab_3.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/seaborn-base-0.13.2-pyhd8ed1ab_3.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/send2trash-2.1.0-pyha191276_1.conda
@@ -384,107 +389,109 @@ environments:
       - conda: https://conda.anaconda.org/salilab/linux-64/hdf5-1146-1.14.6-2.tar.bz2
       - conda: https://conda.anaconda.org/salilab/linux-64/modeller-10.8-py312h9bf148f_0.tar.bz2
 packages:
-- conda: https://conda.anaconda.org/bioconda/noarch/biobb_analysis-5.3.0-pyhdfd78af_1.conda
-  sha256: 7f7ceeefa2878823e34a7d698f9b28e08c6d87d238fe38f7c1be73624433f4ec
-  md5: 178cd432a2b8457e67c29a4fd65495c9
+- conda: https://conda.anaconda.org/bioconda/noarch/biobb_analysis-5.4.0-pyhdfd78af_0.conda
+  sha256: 55ac3f92087ef7da449212ae4a41f1bf28d5e92c06e46208c397a57f0ed1f834
+  md5: bad8c0f9c502f14b4d18198008e95e65
   depends:
   - ambertools >=23.0
-  - biobb_common 5.3.1
+  - biobb_common 5.4.0
   - gromacs >=2026.0
-  - python >=3.10,<3.13
+  - python >=3.11
   license: Apache-2.0 license
   run_exports:
     weak:
-    - biobb_analysis >=5.3.0,<6.0a0
-  size: 46440
-  timestamp: 1785230104387
-- conda: https://conda.anaconda.org/bioconda/noarch/biobb_common-5.3.1-pyhdfd78af_0.conda
-  sha256: 020a63fc70316f289e90a1be8bfa6c4667d9388f6efe00fcbc8280f92bf8ce9b
-  md5: 3ff08b280e2ebcf8e97747fca87e3f79
+    - biobb_analysis >=5.4.0,<6.0a0
+  size: 44489
+  timestamp: 1795789414188
+- conda: https://conda.anaconda.org/bioconda/noarch/biobb_common-5.4.0-pyhdfd78af_0.conda
+  sha256: 4dbe76081be5997363c6b2e964c01626a0074dc82595dffa696fa23a704ea129
+  md5: 3a0bbaa84d2c332e68a4ad2ad67964df
   depends:
   - biopython
   - jsonschema
-  - python >=3.9.0
+  - python >=3.11
+  - python-xxhash
   - pyyaml
   - requests
+  - rocrate
   license: Apache Software License
   license_family: APACHE
   run_exports:
     weak:
-    - biobb_common >=5.3.1,<6.0a0
-  size: 38296
-  timestamp: 1779201294644
-- conda: https://conda.anaconda.org/bioconda/noarch/biobb_gromacs-5.3.1-pyhdfd78af_0.conda
-  sha256: 0de6b06a0fc01df8d95d2aa14773b3efb4144eff394d6f92adb96b2865199921
-  md5: d06a7c4eb8b628c232c2904f823fbf41
+    - biobb_common >=5.4.0,<6.0a0
+  size: 87278
+  timestamp: 1795775354159
+- conda: https://conda.anaconda.org/bioconda/noarch/biobb_gromacs-5.4.0-pyhdfd78af_0.conda
+  sha256: 40f5dff977cfdb542dde643833bdbcd051a1317330b8eda38e69731c700bce1c
+  md5: 4c90c8322441209a4f03fb69cffa1b38
   depends:
-  - biobb_common 5.3.1
+  - biobb_common 5.4.0
   - gromacs >=2025.2
-  - python >=3.10
+  - python >=3.11
   license: Apache-2.0
   license_family: APACHE
   run_exports:
     weak:
-    - biobb_gromacs >=5.3.1,<6.0a0
-  size: 46212
-  timestamp: 1785166829849
-- conda: https://conda.anaconda.org/bioconda/noarch/biobb_haddock-5.3.1-pyh106432d_0.conda
-  sha256: 5df6678191af6d9587231a43e580a179c9ae45e0a3bc860c33acc29bb2c1ca23
-  md5: 29a37094e6d04ac4cfe31f7196395cc9
+    - biobb_gromacs >=5.4.0,<6.0a0
+  size: 46908
+  timestamp: 1795789739287
+- conda: https://conda.anaconda.org/bioconda/noarch/biobb_haddock-5.4.0-pyhdfd78af_0.conda
+  sha256: 920ebb0df571e80838eb59d83d985dbce24417d4c9ef5130dd596b5aa74a25ec
+  md5: a519252bc5d79c8bfa4236f328cd466d
   depends:
   - anarcii >=2.0.0
-  - biobb_common 5.3.1
+  - biobb_common 5.4.0
   - haddock_biobb 2025.11
-  - python >=3.10
+  - python >=3.11
   license: Apache-2.0
   license_family: APACHE
   run_exports:
     weak:
-    - biobb_haddock >=5.3.1,<6.0a0
-  size: 37041
-  timestamp: 1785315590294
-- conda: https://conda.anaconda.org/bioconda/noarch/biobb_io-5.3.1-pyhdfd78af_0.conda
-  sha256: 92696319222c559401aecd32dca26608579dd03bb0380b54b5ba365303111114
-  md5: 56cce2f4365ff7d664f03b6eab497dd7
+    - biobb_haddock >=5.4.0,<6.0a0
+  size: 37023
+  timestamp: 1795789697864
+- conda: https://conda.anaconda.org/bioconda/noarch/biobb_io-5.4.0-pyhdfd78af_0.conda
+  sha256: 1508aac699da92abd86281b0ecfd91ad34aff6b331dcd4f4de4541674372c92c
+  md5: 40cb7c89509071ac19c011dd31f80af7
   depends:
-  - biobb_common 5.3.1
-  - python >=3.10
+  - biobb_common 5.4.0
+  - python >=3.11
   license: Apache-2.0 license
   run_exports:
     weak:
-    - biobb_io >=5.3.1,<6.0a0
-  size: 33413
-  timestamp: 1789463461124
-- conda: https://conda.anaconda.org/bioconda/noarch/biobb_model-5.3.0-pyhdfd78af_0.conda
-  sha256: 2054964a7d37bb11bdc32d57098349daf188d93328d29d6f638afb7058f0d639
-  md5: c662b612d984f0ff28a682e275a3245f
+    - biobb_io >=5.4.0,<6.0a0
+  size: 32849
+  timestamp: 1795793795902
+- conda: https://conda.anaconda.org/bioconda/noarch/biobb_model-5.4.0-pyhdfd78af_0.conda
+  sha256: 34bca5fe9e703cc0fc1f03883933d402389d144515bb02d4b6c87772930e1004
+  md5: 715fd7d0f02cf95d4f74b3052b241e70
   depends:
-  - biobb_common 5.3.1
+  - biobb_common 5.4.0
   - biobb_structure_checking >=3.15.6
-  - python >=3.10
+  - python >=3.11
   - xmltodict
   license: Apache-2.0 license
   run_exports:
     weak:
-    - biobb_model >=5.3.0,<6.0a0
-  size: 36255
-  timestamp: 1784801584110
-- conda: https://conda.anaconda.org/bioconda/noarch/biobb_pdb_tools-5.3.2-pyhdfd78af_0.conda
-  sha256: 95e805c95239ce0e60254dc0eb8df358fc1b4d423508ffc1f1f588c88c67c263
-  md5: cee33ef3b70fe2142ee6a267b4df46af
+    - biobb_model >=5.4.0,<6.0a0
+  size: 35464
+  timestamp: 1795793910653
+- conda: https://conda.anaconda.org/bioconda/noarch/biobb_pdb_tools-5.4.0-pyhdfd78af_0.conda
+  sha256: d6a89515fb5750ed93d1d92c61ce6cf323162c02ee40b9737cf4d024a50bc554
+  md5: 8d332d502b09631056d37e78e9f09fee
   depends:
-  - biobb_common 5.3.1
+  - biobb_common 5.4.0
   - pdb-tools
-  - python >=3.10
+  - python >=3.11
   license: Apache-2.0 license
   run_exports:
     weak:
-    - biobb_pdb_tools >=5.3.2,<6.0a0
-  size: 29602
-  timestamp: 1789463478713
-- conda: https://conda.anaconda.org/bioconda/noarch/biobb_structure_checking-3.16.3-pyh84cbfca_0.conda
-  sha256: 63f2a69057d62d33b090758e358ebafeaa2b5957f0593ff9ed30eaedc19ec40c
-  md5: bf552c4934ec829239decd41bd97f702
+    - biobb_pdb_tools >=5.4.0,<6.0a0
+  size: 28936
+  timestamp: 1795789464937
+- conda: https://conda.anaconda.org/bioconda/noarch/biobb_structure_checking-3.16.5-pyh84cbfca_0.conda
+  sha256: 6bfe65c31f1e43d2c419b432a32b5a95e6586db9fd9925114038b12d9c6273e3
+  md5: 3b4a5a45f8cfb6dc1953528d48265abd
   depends:
   - biopython >=1.79
   - numpy
@@ -496,9 +503,9 @@ packages:
   license_family: APACHE
   run_exports:
     weak:
-    - biobb_structure_checking >=3.16.3,<4.0a0
-  size: 134142
-  timestamp: 1788362862716
+    - biobb_structure_checking >=3.16.5,<4.0a0
+  size: 108629
+  timestamp: 1796118272537
 - conda: https://conda.anaconda.org/bioconda/noarch/haddock_biobb-2025.11-pyhdfd78af_0.conda
   sha256: 82015f501f9b95d53e87ecdc637555b73fa3c41d87a92bd2bfd0225c647fb2a5
   md5: df8b76fc045424feeb4fea7eb06fe602
@@ -3013,6 +3020,20 @@ packages:
     - python
   size: 23044161
   timestamp: 1788392496306
+- conda: https://conda.anaconda.org/conda-forge/linux-64/python-xxhash-4.1.0-py312h4b96c75_0.conda
+  sha256: 24e080246e8e94b9e1c74d6b2cb1ceba8655f7c547973937131ca751cb3f8f1a
+  md5: 7c6367f5ec21b2ee70e1e0b1d4563a0a
+  depends:
+  - __glibc >=2.17,<3.0.a0
+  - libgcc >=15
+  - python >=3.12,<3.13.0a0
+  - python_abi 3.12.* *_cp312
+  - xxhash >=0.8.3,<0.8.4.0a0
+  license: BSD-2-Clause
+  license_family: BSD
+  run_exports: {}
+  size: 31488
+  timestamp: 1795426552698
 - conda: https://conda.anaconda.org/conda-forge/linux-64/pytng-0.3.4-py312heed6b8f_0.conda
   sha256: a7e93ba72c32fcaaa5394504f2f060297a3d3302ac4048128d1356f76858fec6
   md5: 6ac655608b41fcc66fdd10fb9621b82a
@@ -3506,6 +3527,19 @@ packages:
     - xorg-libxt >=1.3.1,<2.0a0
   size: 384261
   timestamp: 1787103040208
+- conda: https://conda.anaconda.org/conda-forge/linux-64/xxhash-0.8.3-hec8ed23_1.conda
+  sha256: 540cf88e742b381244cbfdd2918cd5ed7523c1b0cc2945f3bb63620095c10e50
+  md5: 72ab4ea51529ec63ff010ae9fb62b02f
+  depends:
+  - __glibc >=2.17,<3.0.a0
+  - libgcc >=14
+  license: BSD-2-Clause
+  license_family: BSD
+  run_exports:
+    weak:
+    - xxhash >=0.8.3,<0.8.4.0a0
+  size: 109364
+  timestamp: 1785949296126
 - conda: https://conda.anaconda.org/conda-forge/linux-64/yaml-0.2.5-hebe6cf0_3.conda
   sha256: d164dfa75ecd538f6fd68765defcc06aa875bc697b9b215362d79a2a73125dd0
   md5: e741576fb8f89821ac7c1c537322a33d
@@ -3630,6 +3664,16 @@ packages:
   run_exports: {}
   size: 175600
   timestamp: 1788612816954
+- conda: https://conda.anaconda.org/conda-forge/noarch/arcp-0.2.1-pyhd8ed1ab_1.conda
+  sha256: 9414bc22970444e1a2277db113e5552dbcd214e31c44b62fe4ff2c59d0cf304b
+  md5: c446efb81aa593b4d87ca07ccf6497ec
+  depends:
+  - python >=3.9
+  license: Apache-2.0
+  license_family: APACHE
+  run_exports: {}
+  size: 22785
+  timestamp: 1736249539310
 - conda: https://conda.anaconda.org/conda-forge/noarch/argon2-cffi-25.1.0-pyhd8ed1ab_0.conda
   sha256: bea62005badcb98b1ae1796ec5d70ea0fc9539e7d59708ac4e7d41e2f4bb0bad
   md5: 8ac12aff0860280ee0cff7fa2cf63f3b
@@ -3799,6 +3843,17 @@ packages:
   run_exports: {}
   size: 64487
   timestamp: 1786835648298
+- conda: https://conda.anaconda.org/conda-forge/noarch/click-8.5.1-pyh5ded981_0.conda
+  sha256: f26981878e8ccdc82fc9025d25997aff119080486e5d089948cb718d428d8cb0
+  md5: d996564510ceb5744c225b93891316dc
+  depends:
+  - python >=3.11
+  - python
+  license: BSD-3-Clause
+  license_family: BSD
+  run_exports: {}
+  size: 112921
+  timestamp: 1794046236533
 - conda: https://conda.anaconda.org/conda-forge/noarch/cloudpickle-3.1.2-pyhcf101f3_1.conda
   sha256: 4c287c2721d8a34c94928be8fe0e9a85754e90189dd4384a31b1806856b50a67
   md5: 61b8078a0905b12529abc622406cb62c
@@ -5271,6 +5326,21 @@ packages:
   run_exports: {}
   size: 208577
   timestamp: 1775991661559
+- conda: https://conda.anaconda.org/conda-forge/noarch/rocrate-0.17.0-pyhd8ed1ab_0.conda
+  sha256: db41a5fb8b3be60e11eeed8bdd8d3fbdff047533cbaaa6bf67b82ed2691a4105
+  md5: 252cd18416b91b3a12eeeb77b532086d
+  depends:
+  - arcp 0.2.1
+  - click
+  - jinja2
+  - python >=3.11
+  - python-dateutil
+  - requests
+  license: Apache-2.0
+  license_family: APACHE
+  run_exports: {}
+  size: 258357
+  timestamp: 1796289807826
 - conda: https://conda.anaconda.org/conda-forge/noarch/seaborn-0.13.2-hd8ed1ab_3.conda
   noarch: python
   sha256: ea29a69b14dd6be5cdeeaa551bf50d78cafeaf0351e271e358f9b820fcab4cb0

@@ -38,7 +38,7 @@ from biobb_gromacs.gromacs.mdrun import mdrun
 from biobb_gromacs.gromacs.pdb2gmx import pdb2gmx
 from biobb_gromacs.gromacs.solvate import solvate
 from biobb_haddock.haddock.haddock3_run import haddock3_run
-from biobb_haddock.utils.anarcii import anarcii
+from biobb_haddock.utils.biobb_anarcii import biobb_anarcii
 from biobb_pdb_tools.pdb_tools import biobb_pdb_chain
 from biobb_pdb_tools.pdb_tools import biobb_pdb_chainxseg
 from biobb_pdb_tools.pdb_tools import biobb_pdb_selchain
@@ -215,7 +215,7 @@ def md_workflow(global_log, global_prop, global_paths, complex_ids=None):
 
     global_log.info('step2_19_anarcii: Renumber the antibody with the IMGT unique numbering')
     paths = global_paths['step2_19_anarcii']
-    anarcii(**paths, properties=global_prop['step2_19_anarcii'])
+    biobb_anarcii(**paths, properties=global_prop['step2_19_anarcii'])
     anarcii_pdb = paths['output_pdb_path']
 
     global_log.info('step2_20_pdb2gmx_anarcii: GROMACS structure of the renumbered antibody')

@@ -39,7 +39,7 @@ from biobb_common import biobb_global_properties
 from biobb_common.configuration import settings
 from biobb_common.tools import file_utils as fu
 from biobb_haddock.haddock_restraints.haddock_interface import haddock_interface
-from biobb_haddock.utils.anarcii import Anarcii
+from anarcii import Anarcii
 
 from antibody_wf import cdr, utils
 from antibody_wf.stages.haddock import (merge_structures, prepare_antibody, prepare_antigen,
@@ -292,16 +292,20 @@ def chain_types(idx):
 def anarcii_chain_types(paths, properties, force=False):
     """Run step2_19 (ANARCII on the repaired antibody) and return {chain: chain type}.
 
-    The anarcii() function of the block returns only an exit code; the class keeps the
-    'chain_type' of every chain, which is what tells the heavy chain from the light one here (the
-    chain letters do not: 3HI6 uses X/Y, 4GXU M/N). It is cached next to the numbered file.
+    ANARCII runs as the biobb_haddock block runs it, which since biobb_haddock 5.4 writes the
+    numbered file but keeps no numbering: that numbering has the 'chain_type' of every chain,
+    which is what tells the heavy chain from the light one here (the chain letters do not: 3HI6
+    uses X/Y, 4GXU M/N). It is cached next to the numbered file.
     """
-    cache = Path(paths['output_pdb_path']).with_suffix('.chain_types.json')
-    if force or not cache.is_file() or not Path(paths['output_pdb_path']).is_file():
-        bb = Anarcii(**paths, properties=dict(properties, restart=False))
-        bb.launch()
+    out = Path(paths['output_pdb_path'])
+    cache = out.with_suffix('.chain_types.json')
+    if force or not cache.is_file() or not out.is_file():
+        out.parent.mkdir(parents=True, exist_ok=True)
+        model = Anarcii(seq_type=properties.get('seq_type', 'antibody'),
+                        mode=properties.get('mode', 'accuracy'), verbose=False)
+        results = model.number(str(paths['input_pdb_path']), pdb_out_stem=str(out.with_suffix('')))
         cache.write_text(json.dumps({chain: entry['chain_type']
-                                     for (_model, chain), entry in bb.results.items()}))
+                                     for (_model, chain), entry in results.items()}))
     return json.loads(cache.read_text())
 
 

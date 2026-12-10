@@ -4,26 +4,26 @@ channels:
   - bioconda
   - nodefaults
 dependencies:
-  - python >=3.10,<3.13
+  - python >=3.11,<3.13
   - nglview<=4.0
   - ipywidgets
   - jupyter
   - plotly
-  - biobb_io >=5.3.1
+  - biobb_io >=5.4.0
 
   # Gromacs
-  - biobb_analysis >=5.3.0
-  - biobb_gromacs >=5.3.1
+  - biobb_analysis >=5.4.0
+  - biobb_gromacs >=5.4.0
   - gromacs ==2026=mpi*
-  - biobb_model
+  - biobb_model >=5.4.0
+  - biobb_structure_checking >=3.16.5
   - salilab::modeller
   - MDAnalysis
   # - pytorch-gpu # if not declared anarcii install pytorch-cpu
   # - anarcii
   # Haddock
-  - biobb_haddock >=5.3.1
-  - biobb_pdb_tools >=5.3.1
-  # - ambertools
+  - biobb_haddock >=5.4.0
+  - biobb_pdb_tools >=5.4.0
   # PMX
   # - biobb_pmx
   # - scipy==1.13 # Fix?

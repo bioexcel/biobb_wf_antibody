@@ -4,27 +4,28 @@ channels = ["conda-forge", "bioconda", "salilab"]
 platforms = ["linux-64"]
 
 [dependencies]
-python = ">=3.10,<3.13"
+python = ">=3.11,<3.13"   # BioBB 5.4 needs >=3.11; the haddock3 wheel is cp312
 nglview = "<=4.0"
 ipywidgets = "*"
 jupyter = "*"
 plotly = "*"
-biobb_io = "*"
+biobb_io = ">=5.4.0"
 
 # Gromacs
-biobb_analysis = ">=5.3.0"
-biobb_gromacs = ">=5.3.1"
+biobb_analysis = ">=5.4.0"
+biobb_gromacs = ">=5.4.0"
 gromacs = { version = "==2026", build = "mpi*" }
-biobb_model = "*"
+biobb_model = ">=5.4.0"                          # fix_known in FixBackbone
+biobb_structure_checking = ">=3.16.5"            # fix_known rebuilds the gaps around the other chains
 modeller = { version = "*", channel = "salilab" }   # fix_backbone rebuilds gaps with it
 mdanalysis = "*"
 # pytorch-gpu = "*"   # if not declared, anarcii installs pytorch-cpu
 # anarcii = "*"
 
 # Haddock
-biobb_haddock = ">=5.3.1"
-biobb_pdb_tools = ">=5.3.1"
-# ambertools = "*"
+biobb_haddock = ">=5.4.0"
+biobb_pdb_tools = ">=5.4.0"
+# ambertools: pulled in by biobb_analysis >=5.4.0
 
 # PMX
 # biobb_pmx = "*"
