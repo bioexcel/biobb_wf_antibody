@@ -16,7 +16,9 @@ structures are written to output/benchmark_test, delete them to repeat the repai
 (REUSE_REPAIRED=1 keeps them between runs, to tune the checks only).
 
     python -m pytest tests/test_benchmark_structures.py [-k "case11"]
-    FIX_KNOWN=1 EXTRA_GAP=0 JOBS=8 python -m pytest tests/test_benchmark_structures.py
+    EXTRA_GAP=0 JOBS=8 python -m pytest tests/test_benchmark_structures.py
+
+'fix_known' is the one of step1_repair_* in config/workflow.yml; FIX_KNOWN=0 or 1 overrides it.
 """
 import math
 import os

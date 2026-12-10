@@ -5,7 +5,10 @@ what later breaks the GROMACS topology. For every complex the antibody and the
 antigen are repaired with increasing 'extra_gap' until no gap is left.
 
 The unrepaired inputs are downloaded as stage 0 does (SEQRES included) into
-output/repair_test/inputs. Needs the MODELLER key in MODELLER_KEY or biobb_wf_antibody/config/modeller_key.txt.
+output/repair_test_fixknown/inputs. Needs the MODELLER key in MODELLER_KEY or biobb_wf_antibody/config/modeller_key.txt.
+
+The repair takes 'fix_known' from step1_repair_antibody/antigen of config/workflow.yml,
+as stage 1 does; FIX_KNOWN=0 or 1 overrides it (FIX_KNOWN=0 writes to output/repair_test).
 
     python tests/test_repair_structure.py [--gaps 0 2 4 8] [--cases 0 1 2] [--jobs 4]
 """
@@ -19,9 +22,19 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 sys.path.insert(0, str(ROOT / 'biobb_wf_antibody' / 'array'))
 
-FIX_KNOWN = bool(int(os.environ.get('FIX_KNOWN', 0)))  # keep the coordinates of the known residues
+# 'fix_known' keeps the coordinates of the known residues. FIX_KNOWN=0/1 overrides the workflow's
+FIX_KNOWN = os.environ.get('FIX_KNOWN')
 
 from antibody_wf.utils import backbone_breaks  # noqa: E402,F401  (re-exported for the benchmark test)
+
+
+def fix_known_for(name):
+    """'fix_known' of the repair of the antibody or the antigen, as stage 1 does it."""
+    if FIX_KNOWN is not None:
+        return bool(int(FIX_KNOWN))
+    import yaml
+    config = yaml.safe_load((ROOT / 'biobb_wf_antibody' / 'config' / 'workflow.yml').read_text())
+    return bool((config[f'step1_repair_{name}'].get('properties') or {}).get('fix_known', False))
 
 
 def load_key():
@@ -51,7 +64,7 @@ def repair_case(args):
     code, chains, _, model = utils.parse_identifier(COMPLEXES[index][1 if name == 'antibody' else 2])
     src = download_input(code, model, Path(workdir) / 'inputs')
     out = Path(workdir) / f'case_{index}_{name}_gap{extra_gap}' / 'fixed.pdb'
-    props = {'extra_gap': extra_gap, 'fix_known': FIX_KNOWN}
+    props = {'extra_gap': extra_gap, 'fix_known': fix_known_for(name)}
     if load_key():
         props['modeller_key'] = load_key()
     try:
@@ -67,7 +80,7 @@ def main():
     ap.add_argument('--gaps', type=int, nargs='*', default=[0, 1, 2, 4, 6, 8, 10, 12])
     ap.add_argument('--cases', type=int, nargs='*')
     ap.add_argument('--jobs', type=int, default=4)
-    ap.add_argument('--workdir', default=str(ROOT / 'output' / ('repair_test' + ('_fixknown' if FIX_KNOWN else ''))))
+    ap.add_argument('--workdir', default=str(ROOT / 'output' / ('repair_test' + ('_fixknown' if all(map(fix_known_for, ('antibody', 'antigen'))) else ''))))
     a = ap.parse_args()
     # biobb writes its logs to the working directory, keep them out of the repository root
     a.workdir = str(Path(a.workdir).resolve())  # relative to where it was launched
