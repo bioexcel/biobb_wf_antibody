@@ -236,7 +236,7 @@ step2_7_genion:
     output_top_zip_path: antibody_genion_top.zip
   properties:
     neutral: True
-    ionic_concentration: 0.15
+    concentration: 0.15
     binary_path: gmx_mpi
 
 step2_8_grompp_min:
@@ -541,7 +541,7 @@ step3_6_genion:
     output_top_zip_path: complex_genion_top.zip
   properties:
     neutral: True
-    ionic_concentration: 0.15
+    concentration: 0.15
     binary_path: gmx_mpi
 
 step3_7_grompp_min:

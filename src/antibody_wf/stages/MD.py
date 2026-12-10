@@ -161,7 +161,7 @@ def md_workflow(global_log, global_prop, global_paths, complex_ids=None):
     paths = global_paths['step2_6_grompp_ions']
     grompp(**paths, properties=dict(global_prop['step2_6_grompp_ions'], gmx_lib=gmx_lib))
 
-    global_log.info('step2_7_genion: Neutralize the system')
+    global_log.info('step2_7_genion: Neutralize the system and add the salt')
     paths = global_paths['step2_7_genion']
     genion(**paths, properties=global_prop['step2_7_genion'])
 

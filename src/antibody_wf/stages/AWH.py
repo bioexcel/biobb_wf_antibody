@@ -277,7 +277,7 @@ def awh_workflow(global_log, global_prop, global_paths, complex_ids=None):
     paths = global_paths['step3_5_grompp_ions']
     grompp(**paths, properties=dict(global_prop['step3_5_grompp_ions'], gmx_lib=gmx_lib))
 
-    global_log.info('step3_6_genion: Neutralize the system')
+    global_log.info('step3_6_genion: Neutralize the system and add the salt')
     paths = global_paths['step3_6_genion']
     genion(**paths, properties=global_prop['step3_6_genion'])
 
